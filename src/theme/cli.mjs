@@ -11,11 +11,16 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 import { createTheme } from './index.mjs';
 
-const USAGE = `Usage: pixel-perfect theme --accent <colour> [--neutral <accent|hue>] [--out <file>]
+const USAGE = `Usage: pixel-perfect theme --accent <colour> [options]
 
-  --accent   Your brand colour: #7c3aed, oklch(55% 0.2 293), or a hue angle (293).
-  --neutral  Tint the greys: "accent" leans them toward your hue, a number toward that hue.
-  --out      Write the stylesheet to this file instead of standard output.
+  --accent       Your brand colour: #7c3aed, oklch(55% 0.2 293), or a hue angle (293).
+  --neutral      Tint the greys: "accent" leans them toward your hue, a number toward that hue.
+  --danger, --success, --warning
+                 Re-colour a status hue. Its hue and chroma are yours; its light fill
+                 stays where a white page needs it.
+  --surfaces     "deep" takes the dark theme's surfaces a tier deeper, a tinted near-black.
+  --accent-text  "white" keeps white text on the accent fill in both themes.
+  --out          Write the stylesheet to this file instead of standard output.
 
 Solves the library's complete palette around your accent with the library's own
 generator, then checks the stylesheet with the checks its own tokens pass: text,
@@ -67,6 +72,9 @@ function main(argv) {
     'npx pixel-perfect theme',
     `--accent ${quote(flags.accent)}`,
     ...(flags.neutral ? [`--neutral ${quote(flags.neutral)}`] : []),
+    ...['danger', 'success', 'warning', 'surfaces', 'accent-text']
+      .filter((name) => flags[name])
+      .map((name) => `--${name} ${quote(flags[name])}`),
     ...(flags.out ? [`--out ${quote(flags.out)}`] : []),
   ].join(' ');
 
@@ -75,6 +83,11 @@ function main(argv) {
     theme = createTheme({
       accent: flags.accent,
       ...(flags.neutral ? { neutral: flags.neutral === 'accent' ? 'accent' : Number(flags.neutral) } : {}),
+      ...(flags.danger ? { danger: flags.danger } : {}),
+      ...(flags.success ? { success: flags.success } : {}),
+      ...(flags.warning ? { warning: flags.warning } : {}),
+      ...(flags.surfaces ? { surfaces: flags.surfaces } : {}),
+      ...(flags['accent-text'] ? { accentText: flags['accent-text'] } : {}),
       command: `${command}  (pixel-perfect ${version()})`,
     });
   } catch (error) {

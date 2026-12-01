@@ -119,6 +119,80 @@ describe('createTheme', () => {
   });
 });
 
+describe('createTheme: status colours, deep surfaces and white accent text (D-113)', () => {
+  /* The Halo direction: a near-black substrate, a vivid indigo carrying white
+     text, and neon status colours. Every value as the mock-up drew it. */
+  const HALO = {
+    accent: '#5B6BFF',
+    neutral: 'accent',
+    success: '#2BE08C',
+    warning: '#F5D547',
+    danger: '#FF3A5C',
+    surfaces: 'deep',
+    accentText: 'white',
+  } as const;
+
+  it('leaves the library palette alone when none of them is asked for', () => {
+    const plain = createTheme({ accent: LIBRARY_ACCENT });
+    const explicit = createTheme({ accent: LIBRARY_ACCENT, surfaces: 'standard', accentText: 'auto' });
+    expect(explicit.css).toBe(plain.css);
+  });
+
+  it('solves the Halo direction and passes every check', () => {
+    const theme = createTheme(HALO);
+    expect(theme.checks.failures).toEqual([]);
+    // White on the indigo as drawn is 4.21:1; the fill darkens to carry it,
+    // and stays the same fill in both themes.
+    expect(theme.accent.dark.text).toBe('white');
+    expect(theme.accent.dark.fill).toBe(theme.accent.light.fill);
+    expect(theme.accent.dark.ratio).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('deepens and tints the dark surfaces only', () => {
+    const theme = createTheme(HALO);
+    const dark = theme.css.split('[data-pp-theme="dark"] {')[1];
+    const light = theme.css.split('[data-pp-theme="light"] {')[1];
+    expect(dark).toContain('--pp-palette-neutral-1: oklch(15% 0.014 273.2);');
+    expect(light).toContain('--pp-palette-neutral-1: oklch(99.4% ');
+  });
+
+  it('takes a status colour’s hue and chroma, and keeps its light fill where white pages need it', () => {
+    const theme = createTheme(HALO);
+    expect(theme.hues.success.hue).toBe(156.6);
+    expect(theme.hues.success.solidL.light).toBe(0.53);
+    expect(theme.css).toMatch(/Success: hue 156\.6/);
+  });
+
+  it('keeps a status colour’s own lightness for its toned text in dark, and only in dark', () => {
+    const theme = createTheme(HALO);
+    const dark = theme.css.split('[data-pp-theme="dark"] {')[1];
+    expect(dark).toMatch(/--pp-palette-success-11: oklch\(80\.16% /);
+    expect(createTheme({ accent: '#5B6BFF' }).css).not.toMatch(/--pp-palette-success-11: oklch\(80\.16% /);
+  });
+
+  it('passes every check around the hue wheel with deep surfaces and white accent text', () => {
+    for (let hue = 0; hue < 360; hue += 30) {
+      for (const [L, C] of [
+        [0.4, 0.15],
+        [0.6, 0.22],
+        [0.8, 0.12],
+      ] as const) {
+        const accent = `oklch(${L * 100}% ${C} ${hue})`;
+        const theme = createTheme({ accent, neutral: 'accent', surfaces: 'deep', accentText: 'white' });
+        expect(theme.checks.failures, accent).toEqual([]);
+        expect(theme.accent.dark.text, accent).toBe('white');
+      }
+    }
+  });
+
+  it('refuses a surface set or an accent text it does not know', () => {
+    // @ts-expect-error -- not a surface set
+    expect(() => createTheme({ accent: '#5B6BFF', surfaces: 'darker' })).toThrow(/Not a surface set/);
+    // @ts-expect-error -- not an accent text
+    expect(() => createTheme({ accent: '#5B6BFF', accentText: 'black' })).toThrow(/Not an accent text/);
+  });
+});
+
 describe('parseColor', () => {
   it('reads hex, short hex, oklch() in both spellings, and a bare hue', () => {
     expect(parseColor('#ff0000')).toMatchObject({ H: expect.closeTo(29.23, 1) });
