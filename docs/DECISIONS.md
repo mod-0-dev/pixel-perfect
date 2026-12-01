@@ -8766,3 +8766,45 @@ the result reads in the same order as the page.
 The index's layout changed, so its two baselines are deleted with
 `npm run dimensions -- --rebaseline index` for CI to author (D-066 §2). No
 other page moves: the palette renders nothing while it is closed.
+
+<a id="d-113"></a>
+
+## D-113 — The front door, redesigned: a hairline, near-black-in-dark look made of the library's own tokens
+
+**Date:** 2026-12-01 · **Status:** accepted · **Amends:** D-104 (the front
+door's hero), D-063 §4 (the index's cards)
+
+Asked for directly: make the library's presentation look better, with a design
+mock-up ("Halo": near-black surfaces in tiers, hairline borders, one accent,
+small tracked-out mono labels, mono figures) as the direction. A first reading
+built it as a generated theme and a comparison page; that was reverted on the
+same branch, because the ask was the presentation, not the palette.
+
+### 1. The look is the playground's, the colours are the library's
+
+Every colour on the new front door is a semantic token or a palette solid
+fill, so it is right in light and dark and in any theme an app generates with
+`createTheme`. The playground does not wear a palette the library does not
+ship: a showcase that looks better than the library would be a misleading one.
+
+### 2. What the front door is now
+
+- **A two-column top** at 60rem and above: an eyebrow, the wordmark with the
+  accent as its full stop, a shorter lede, two calls to action, and four facts
+  as mono figures over mono labels; beside it a stat tile built from `Card`,
+  `Badge`, `Progress`, `Grid` and `Text`, with a 1px accent line on its top
+  edge. A faint accent glow sits behind the section.
+- **Three panels:** the live palette (surfaces, the five solid fills and the
+  accent's twelve steps), a sample of controls, and the type.
+- **The Stage** keeps its place and its test contract, under its own heading.
+- **Cards** sit on the surface tier with a hairline, and take the accent on
+  hover.
+
+No version number is shown: it would move the index's baselines on every
+release.
+
+### 3. Baselines
+
+Only the index's layout changes, so its two baselines are deleted with
+`npm run dimensions -- --rebaseline index` for CI to author (D-066 §2). The
+chrome is untouched, so no other page moves.
