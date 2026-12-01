@@ -205,48 +205,247 @@ body {
  * surface and a subtle edge at rest, the control boundary on hover, and the
  * reset's focus ring — the same ring every control in the library shows.
  */
-.hero {
+/*
+ * THE FRONT DOOR'S TOP (a hairline, near-black-in-dark look). Two columns
+ * when the page has room for them — the claim and the facts beside a stat
+ * tile made of the library's parts — then three panels: the live palette, a
+ * sample of controls and the type. Colour comes from semantic tokens and the
+ * palette's solid fills only, so it is right in both themes and in any theme
+ * an app generates; the one decoration is a faint accent glow behind it.
+ */
+.front {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--pp-space-7);
+  align-items: center;
+  padding-block: var(--pp-space-8) var(--pp-space-4);
+  background:
+    radial-gradient(
+      closest-side at 75% 30%,
+      color-mix(in oklch, var(--pp-palette-accent-9) 12%, transparent),
+      transparent
+    );
+}
+
+@media (min-width: 60rem) {
+  .front {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+}
+
+.front__intro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--pp-space-5);
+}
+
+.wordmark {
+  margin: 0;
+  font-size: clamp(2.75rem, 7vw, 5rem);
+  font-weight: var(--pp-font-weight-semibold);
+  line-height: 1;
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+}
+
+/* The accent's one appearance in type: a full stop. */
+.dot {
+  color: var(--pp-palette-accent-9);
+}
+
+.front__lede {
+  margin: 0;
+  max-width: 54ch;
+  font-size: var(--pp-font-size-4);
+  line-height: var(--pp-line-height-normal);
+  color: var(--pp-color-text-muted);
+}
+
+/* Small mono capitals, tracked out: every label on the front door. */
+.eyebrow {
+  font-family: var(--pp-font-family-mono);
+  font-size: var(--pp-font-size-1);
+  font-weight: var(--pp-font-weight-regular);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--pp-color-text-muted);
+}
+
+.figure {
+  font-family: var(--pp-font-family-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pp-space-4) var(--pp-space-7);
+  margin: 0;
+  padding-block-start: var(--pp-space-5);
+  border-block-start: 1px solid var(--pp-color-border-subtle);
+  align-self: stretch;
+}
+
+.facts div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pp-space-1);
+}
+
+.facts dd {
+  margin: 0;
+  font-family: var(--pp-font-family-mono);
+  font-size: var(--pp-font-size-6);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The stat tile: the library's Card, with a hairline of accent along its
+   top edge and the raised surface's lift. */
+.signature {
+  position: relative;
+  overflow: hidden;
+  box-shadow: var(--pp-shadow-3);
+}
+
+.signature::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  block-size: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--pp-palette-accent-9) 30%,
+    var(--pp-palette-accent-9) 70%,
+    transparent
+  );
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pp-space-2);
+  padding: var(--pp-space-3);
+  border: 1px solid var(--pp-color-border-subtle);
+  border-radius: var(--pp-radius-3);
+}
+
+.panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--pp-space-4);
+}
+
+.glance {
   display: flex;
   flex-direction: column;
   gap: var(--pp-space-4);
-  padding-block: var(--pp-space-6);
+  padding: var(--pp-space-5);
+  border: 1px solid var(--pp-color-border-subtle);
+  border-radius: var(--pp-radius-4);
+  background-color: var(--pp-color-bg-surface);
+  color: var(--pp-color-text);
 }
 
-.hero__lede {
-  max-width: 62ch;
+.glance__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--pp-space-2);
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--pp-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.swatch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pp-space-1);
+  min-inline-size: 0;
+}
+
+.swatch__chip {
+  aspect-ratio: 1;
+  border: 1px solid var(--pp-color-border-subtle);
+  border-radius: var(--pp-radius-2);
+}
+
+.swatch__chip--solid {
+  border-color: transparent;
+}
+
+.swatch__name {
+  overflow: hidden;
+  font-family: var(--pp-font-family-mono);
+  font-size: 0.6875rem;
+  color: var(--pp-color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ramp-strip {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  block-size: var(--pp-size-6);
+  border-radius: var(--pp-radius-2);
+  overflow: hidden;
+}
+
+.type {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.type div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--pp-space-2);
+  padding-block: var(--pp-space-3);
+  border-block-end: 1px solid var(--pp-color-border-subtle);
+}
+
+.type div:last-child {
+  border-block-end: 0;
+}
+
+.type dd {
+  margin: 0;
+}
+
+.type__display {
+  font-size: var(--pp-font-size-9);
+  font-weight: var(--pp-font-weight-semibold);
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.type__label {
+  font-size: var(--pp-font-size-2);
+  font-weight: var(--pp-font-weight-medium);
+}
+
+.type__mono {
+  font-family: var(--pp-font-family-mono);
+  font-size: var(--pp-font-size-2);
+  color: var(--pp-color-text-muted);
 }
 
 /* The composition on the front door's stage: the stage's frame draws the
    edge, this is the page inside it. */
 .hero__composition {
   padding: var(--pp-space-5);
-}
-
-.hero__facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--pp-space-6);
-  margin: 0;
-}
-
-.hero__facts div {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pp-space-1);
-}
-
-.hero__facts dt {
-  font-size: var(--pp-font-size-1);
-  font-weight: var(--pp-font-weight-semibold);
-  letter-spacing: var(--pp-letter-spacing-wide);
-  text-transform: uppercase;
-  color: var(--pp-color-text-muted);
-}
-
-.hero__facts dd {
-  margin: 0;
-  font-family: var(--pp-font-family-mono);
-  font-size: var(--pp-font-size-3);
 }
 
 .tier {
@@ -284,7 +483,7 @@ body {
   padding: var(--pp-space-4);
   border: 1px solid var(--pp-color-border-subtle);
   border-radius: var(--pp-radius-3);
-  background-color: var(--pp-color-bg-raised);
+  background-color: var(--pp-color-bg-surface);
   color: var(--pp-color-text);
   text-decoration: none;
   transition:
@@ -293,7 +492,7 @@ body {
 }
 
 .card:hover {
-  border-color: var(--pp-color-border);
+  border-color: var(--pp-palette-accent-9);
   box-shadow: var(--pp-shadow-1);
 }
 
