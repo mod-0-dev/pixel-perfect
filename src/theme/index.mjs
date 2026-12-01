@@ -12,17 +12,14 @@
 
 import { contrastOklch, formatOklch, parseColor } from './color.mjs';
 import { checkPalette, parsePalette } from './check.mjs';
-import { DEEP_DARK, HUES, paletteDeclarations, solvePalette } from './palette.mjs';
+import { HUES, paletteDeclarations, solvePalette } from './palette.mjs';
 
 export { parseColor } from './color.mjs';
 
 /**
- * @typedef {{ hue: number, peak: number, solidL: { light: number, dark: number }, floor?: number, text?: 'white', textL?: number }} HueSpec
+ * @typedef {{ hue: number, peak: number, solidL: { light: number, dark: number } }} HueSpec
  *   A hue as the solver takes it: the hue angle, the peak chroma every step's
  *   chroma is a fraction of, and where the solid fill starts in each theme.
- *   `floor` is a least chroma for steps 1-8 (a tinted neutral); `text: 'white'`
- *   keeps white text on the solid fill in both themes; `textL` is the lightness
- *   a status colour's toned text keeps in dark (D-113).
  * @typedef {{ fill: string, text: 'white' | 'dark', ratio: number, started: number, landed: number }} AccentSummary
  *   Where the accent's solid fill landed in one theme: its value, the text it
  *   carries, their contrast, and the lightness it started from and ended at.
@@ -83,9 +80,6 @@ export function accentFrom(input) {
   };
 }
 
-/** The neutral's chroma floor under `surfaces: 'deep'` (D-113): a tinted black. */
-const DEEP_NEUTRAL_FLOOR = 0.014;
-
 /**
  * The complete palette — every hue, both themes — solved around an accent,
  * as a stylesheet, with the result of checking that stylesheet.
@@ -93,72 +87,28 @@ const DEEP_NEUTRAL_FLOOR = 0.014;
  * Every hue is written, not only the accent: each hue's focus ring is solved
  * against every hue's surfaces (0.11), so a new accent moves them all.
  *
- * @param {{
- *   accent: string | number,
- *   neutral?: 'accent' | number,
- *   danger?: string | number,
- *   success?: string | number,
- *   warning?: string | number,
- *   surfaces?: 'standard' | 'deep',
- *   accentText?: 'auto' | 'white',
- *   command?: string,
- * }} options
+ * @param {{ accent: string | number, neutral?: 'accent' | number, command?: string }} options
  *   `neutral` tints the greys: `'accent'` leans them toward the accent's hue,
- *   a number toward that hue. `danger`, `success` and `warning` re-colour the
- *   status hues the way `accent` does the accent, and in dark their toned text
- *   keeps the colour's own lightness (D-113). `surfaces: 'deep'`
- *   takes the dark theme's surfaces a tier deeper and tints its greys, a
- *   near-black substrate; light is untouched. `accentText: 'white'` keeps
- *   white text on the accent fill in both themes, so a vivid accent stays
- *   vivid in dark instead of turning pastel under dark text; the fill darkens
- *   only as far as white needs, and hovers darker. `command` is quoted in the
- *   header, so the file says how to make it again.
+ *   a number toward that hue. `command` is quoted in the header, so the file
+ *   says how to make it again.
  * @throws {TypeError} when `accent` is not a colour
  * @throws {Error} when the solver cannot meet a target at this hue and chroma
  * @returns {Theme}
  */
-export function createTheme({ accent, neutral, danger, success, warning, surfaces = 'standard', accentText = 'auto', command }) {
+export function createTheme({ accent, neutral, command }) {
   const spec = accentFrom(accent);
-  if (accentText === 'white') {
-    // Dark starts where light does, at the colour's own lightness: the point
-    // of white text is that the fill is the brand colour in both themes.
-    spec.text = 'white';
-    spec.solidL = { ...spec.solidL, dark: spec.solidL.light };
-  } else if (accentText !== 'auto') {
-    throw new TypeError(`Not an accent text: ${JSON.stringify(accentText)}. Use "auto" or "white".`);
-  }
-  if (surfaces !== 'standard' && surfaces !== 'deep') {
-    throw new TypeError(`Not a surface set: ${JSON.stringify(surfaces)}. Use "standard" or "deep".`);
-  }
-  /** @type {Record<'neutral' | 'accent' | 'danger' | 'success' | 'warning', HueSpec>} */
   const hues = { ...HUES, accent: spec };
-  for (const [name, input] of /** @type {const} */ ([['danger', danger], ['success', success], ['warning', warning]])) {
-    if (input === undefined) continue;
-    // A status colour takes its hue and chroma from the input and its light
-    // fill from the library's own hue, which is already solved for a white
-    // page: the vivid status colours a dark design draws (#2be08c) are lighter
-    // than any pressed fill can be against white and still read (D-113 §3).
-    const status = accentFrom(input);
-    // In dark, its toned text is the colour itself wherever that reads.
-    const textL = parseColor(input)?.L;
-    hues[name] = {
-      ...status,
-      solidL: { ...status.solidL, light: HUES[name].solidL.light },
-      ...(textL !== undefined ? { textL } : {}),
-    };
-  }
   if (neutral !== undefined) {
     const neutralHue = neutral === 'accent' ? spec.hue : parseColor(neutral)?.H;
     if (neutralHue === undefined) throw new TypeError(`Not a hue: ${JSON.stringify(neutral)}. Use "accent" or a number.`);
     hues.neutral = { ...HUES.neutral, hue: Math.round(neutralHue * 10) / 10 };
   }
-  if (surfaces === 'deep') hues.neutral = { ...hues.neutral, floor: DEEP_NEUTRAL_FLOOR };
 
   let light;
   let dark;
   try {
     light = solvePalette('light', hues);
-    dark = solvePalette('dark', hues, surfaces === 'deep' ? { fixed: DEEP_DARK } : {});
+    dark = solvePalette('dark', hues);
   } catch (error) {
     throw new Error(`This accent cannot be solved: ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -211,11 +161,6 @@ ${paletteDeclarations(dark.ramps, '    ')}
  * PIXEL PERFECT THEME — GENERATED FILE, DO NOT EDIT BY HAND.
  * Accent: ${input} (hue ${spec.hue}, chroma ${spec.peak.toFixed(3)})${
    hues.neutral.hue !== HUES.neutral.hue ? `\n * Neutral: hue ${hues.neutral.hue}` : ''
- }${(['danger', 'success', 'warning'])
-   .filter((name) => hues[name] !== HUES[name])
-   .map((name) => `\n * ${name[0].toUpperCase()}${name.slice(1)}: hue ${hues[name].hue}, chroma ${hues[name].peak.toFixed(3)}`)
-   .join('')}${surfaces === 'deep' ? '\n * Surfaces: deep (dark theme)' : ''}${
-   accentText === 'white' ? '\n * Accent text: white in both themes' : ''
  }${command ? `\n * Regenerate: ${command}` : ''}
  *
  * The library's complete palette, every hue in both themes, solved around

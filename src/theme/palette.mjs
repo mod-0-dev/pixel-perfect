@@ -77,7 +77,7 @@ const MARGIN = 1.02;
  * vivid, choose whichever on-solid text colour reads better there, then walk
  * lightness only as far as 4.5:1 demands.
  */
-function solveSolid(name, themeName, hue, peak, solidL, t, text) {
+function solveSolid(name, themeName, hue, peak, solidL, t) {
   const C = chromaAt(9, peak);
   const dark = [t.onSolidDarkL, clampChroma(t.onSolidDarkL, peak * 0.4, hue), hue];
   const at = (L) => [L, clampChroma(L, C, hue), hue];
@@ -85,9 +85,7 @@ function solveSolid(name, themeName, hue, peak, solidL, t, text) {
   const start = at(solidL);
   const vsWhite = contrastOklch(start, WHITE);
   const vsDark = contrastOklch(start, dark);
-  // A hue that asks for white text (D-113: a vivid fill on a dark page) gets
-  // it, and the walk below darkens the fill until white reads.
-  const useWhite = text === 'white' || vsWhite >= vsDark;
+  const useWhite = vsWhite >= vsDark;
   const onSolidValue = useWhite ? WHITE : dark;
   // White text needs a darker fill; dark text needs a lighter one.
   const step = useWhite ? -0.005 : 0.005;
@@ -99,9 +97,8 @@ function solveSolid(name, themeName, hue, peak, solidL, t, text) {
   // first lightness where the pressed state does, so their output is
   // unchanged; a consumer's hue (D-103) is where the pressed state can be
   // the harder of the two — a mid-light fill with dark text.
-  const delta = hoverDelta(t, useWhite);
   const activeAt = (L) => {
-    const La = Math.min(0.98, Math.max(0.05, L + 2 * delta));
+    const La = Math.min(0.98, Math.max(0.05, L + 2 * t.step10Delta));
     return [La, clampChroma(La, chromaAt(10, peak), hue), hue];
   };
   const reads = (L) =>
@@ -184,31 +181,13 @@ function assertMonotonic(name, themeName, steps, descending) {
 }
 const chromaAt = (step, peak) => peak * CHROMA_CURVE[step - 1];
 
-/*
- * A hue's chroma at a step, with its floor (D-113). `floor` lifts steps 1-8
- * — the surfaces and borders — to at least that chroma, which is how a
- * neutral becomes a tinted black without its solid fill and its text, which
- * the curve takes from `peak`, turning blue with it. No library hue has one.
- */
-const chromaFor = (step, { peak, floor }) =>
-  floor !== undefined && step <= 8 ? Math.max(floor, chromaAt(step, peak)) : chromaAt(step, peak);
-
-/*
- * Which way hover and pressed move a solid fill. Each theme's delta moves
- * away from the page, which is toward more contrast with the text the
- * library's own fills carry: white in light, dark in dark. A fill carrying
- * white text on a dark page (D-113) is the one case where "away from the
- * page" means toward its text, so it moves darker instead.
- */
-const hoverDelta = (t, white) => (white && !t.descending ? -t.step10Delta : t.step10Delta);
-
-function buildRamp(name, spec, themeName, t, surfaces, ringSurfaces) {
-  const { hue, peak, solidL } = spec;
+function buildRamp(name, { hue, peak, solidL }, themeName, surfaces, ringSurfaces) {
+  const t = THEMES[themeName];
   const steps = {};
   const notes = {};
 
   for (const [step, L] of Object.entries(t.fixed)) {
-    steps[step] = [L, clampChroma(L, chromaFor(Number(step), spec), hue), hue];
+    steps[step] = [L, clampChroma(L, chromaAt(Number(step), peak), hue), hue];
   }
 
   /*
@@ -269,14 +248,13 @@ function buildRamp(name, spec, themeName, t, surfaces, ringSurfaces) {
     }
   }
 
-  const solid = solveSolid(name, themeName, hue, peak, solidL[themeName], t, spec.text);
+  const solid = solveSolid(name, themeName, hue, peak, solidL[themeName], t);
   steps[9] = solid.step9;
   notes.onSolid = solid.onSolid;
   notes.onSolidValue = solid.onSolidValue;
   const L9 = solid.step9[0];
 
-  const delta = hoverDelta(t, solid.onSolid === 'white');
-  const L10 = Math.min(0.98, Math.max(0.05, L9 + delta));
+  const L10 = Math.min(0.98, Math.max(0.05, L9 + t.step10Delta));
   steps[10] = [L10, clampChroma(L10, chromaAt(10, peak), hue), hue];
 
   // The pressed state of a solid fill. A second step in the same direction as
@@ -289,7 +267,7 @@ function buildRamp(name, spec, themeName, t, surfaces, ringSurfaces) {
   // on-solid text sitting on it. Asserted here AND independently in
   // check-contrast.mjs, because a pressed button that loses its label is a
   // failure nobody sees in review — it is visible for 120ms.
-  const LActive = Math.min(0.98, Math.max(0.05, L9 + 2 * delta));
+  const LActive = Math.min(0.98, Math.max(0.05, L9 + 2 * t.step10Delta));
   notes.solidActive = [LActive, clampChroma(LActive, chromaAt(10, peak), hue), hue];
   const activeContrast = contrastOklch(notes.solidActive, solid.onSolidValue);
   if (activeContrast < 4.5 * MARGIN) {
@@ -305,12 +283,7 @@ function buildRamp(name, spec, themeName, t, surfaces, ringSurfaces) {
   const c11 = chromaAt(11, peak);
   const L11 = solveLightness({ against: steps[3], target: 4.5 * MARGIN, hue, chroma: c11, ...t.text11Search });
   if (L11 === null) throw new Error(`${name}/${themeName}: step 11 cannot reach 4.5:1 on step 3`);
-  // A consumer's status colour (D-113) keeps its own lightness as toned text
-  // in dark, where solving to the least light value that passes would turn a
-  // neon lime into a dim one. Only ever lighter than the solve, so 4.5:1
-  // still holds, and capped below body text so step 12 stays the heavier.
-  const L11Own = themeName === 'dark' && spec.textL !== undefined ? Math.max(L11, Math.min(spec.textL, 0.88)) : L11;
-  steps[11] = [L11Own, clampChroma(L11Own, c11, hue), hue];
+  steps[11] = [L11, clampChroma(L11, c11, hue), hue];
 
   // Step 12 is body text. Solving it to *exactly* 7:1 produces a mid-grey that
   // technically passes and reads like disabled text. Fix the lightness where
@@ -350,22 +323,12 @@ function rampCss(name, ramp, indent) {
 }
 
 /**
- * The dark theme's surfaces one tier deeper (D-113): a near-black page, the
- * surface and raised tiers each a step down, and the borders above them
- * pulled in so a hairline stays a hairline. Steps 9-12 are solved, not
- * fixed, so the text and the fills follow on their own.
- */
-export const DEEP_DARK = { 1: 0.15, 2: 0.198, 3: 0.245, 4: 0.272, 5: 0.299, 6: 0.33, 7: 0.39, 8: 0.47 };
-
-/**
  * One theme's palette for a set of hues: every ramp, and a report row per hue.
  *
  * @param {'light' | 'dark'} themeName
- * @param {Record<string, { hue: number, peak: number, solidL: { light: number, dark: number }, floor?: number, text?: 'white', textL?: number }>} [hues]
- * @param {{ fixed?: Record<number, number> }} [options]
- *   `fixed` replaces the theme's steps 1-8 lightness (D-113's deep surfaces).
+ * @param {Record<string, { hue: number, peak: number, solidL: { light: number, dark: number } }>} [hues]
  */
-export function solvePalette(themeName, hues = HUES, options = {}) {
+export function solvePalette(themeName, hues = HUES) {
   const ramps = {};
   const report = [];
 
@@ -373,10 +336,10 @@ export function solvePalette(themeName, hues = HUES, options = {}) {
      is 1 (light) / 2 (dark), sunken is 3 (light) / 1 (dark), raised is 1 / 3.
      Computed once and handed to every hue, because a danger-toned border still
      sits on a neutral background. */
-  const t = options.fixed ? { ...THEMES[themeName], fixed: options.fixed } : THEMES[themeName];
+  const t = THEMES[themeName];
   const surfaces = [1, 2, 3].map((n) => {
     const L = t.fixed[n];
-    return [L, clampChroma(L, chromaFor(n, hues.neutral), hues.neutral.hue), hues.neutral.hue];
+    return [L, clampChroma(L, chromaAt(n, hues.neutral.peak), hues.neutral.hue), hues.neutral.hue];
   });
 
   /*
@@ -393,15 +356,15 @@ export function solvePalette(themeName, hues = HUES, options = {}) {
    * 2.74 and 2.77 — small, and the difference between failing and failing by
    * more.
    */
-  const ringSurfaces = Object.values(hues).flatMap((spec) =>
+  const ringSurfaces = Object.values(hues).flatMap(({ hue, peak }) =>
     [1, 2, 3].map((n) => {
       const L = t.fixed[n];
-      return [L, clampChroma(L, chromaFor(n, spec), spec.hue), spec.hue];
+      return [L, clampChroma(L, chromaAt(n, peak), hue), hue];
     }),
   );
 
   for (const [name, spec] of Object.entries(hues)) {
-    const ramp = buildRamp(name, spec, themeName, t, surfaces, ringSurfaces);
+    const ramp = buildRamp(name, spec, themeName, surfaces, ringSurfaces);
     ramps[name] = ramp;
     report.push({
       hue: name,
