@@ -132,6 +132,65 @@ describe('AppShell with collapseTo="drawer" (spec §9)', () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
+  it('closes for a link a client-side router follows, which prevents the default to take the navigation over', async () => {
+    // Next's, TanStack Router's and React Router's links all call preventDefault() on a
+    // plain click and navigate themselves. The shell stays mounted, so the drawer must close.
+    const user = userEvent.setup();
+    const navigate = vi.fn();
+    renderWithTheme(
+      drawerShell({
+        sidebar: (
+          <nav aria-label="Main">
+            <a
+              href="/reports"
+              onClick={(event) => {
+                event.preventDefault();
+                navigate('/reports');
+              }}
+            >
+              Reports
+            </a>
+          </nav>
+        ),
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('link', { name: 'Reports' }));
+    expect(navigate).toHaveBeenCalledWith('/reports');
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('stays open for a link that opens elsewhere: a modified click, a new tab, a download', async () => {
+    const user = userEvent.setup();
+    renderWithTheme(
+      drawerShell({
+        sidebar: (
+          <nav aria-label="Main">
+            <a href="#reports">Reports</a>
+            <a href="/handbook" target="_blank">
+              Handbook
+            </a>
+            <a href="/export.csv" download>
+              Export
+            </a>
+          </nav>
+        ),
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+    const dialog = screen.getByRole('dialog', { name: 'Menu' });
+    // A click event, not a real navigation: jsdom does not open tabs or download.
+    const stopNavigation = (event: Event) => event.preventDefault();
+    document.addEventListener('click', stopNavigation);
+    await user.keyboard('{Control>}');
+    await user.click(within(dialog).getByRole('link', { name: 'Reports' }));
+    await user.keyboard('{/Control}');
+    await user.click(within(dialog).getByRole('link', { name: 'Handbook' }));
+    await user.click(within(dialog).getByRole('link', { name: 'Export' }));
+    document.removeEventListener('click', stopNavigation);
+    expect(screen.getByRole('dialog', { name: 'Menu' })).toBeInTheDocument();
+  });
+
   it('is controlled and uncontrolled, and reports both (RULES §5.5)', async () => {
     const user = userEvent.setup();
     const onMenuOpenChange = vi.fn();

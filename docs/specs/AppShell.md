@@ -165,7 +165,10 @@ hidden and the sidebar is back.
   while the drawer is open.
 - **A followed link closes the drawer**, because a client-side navigation does
   not unmount the shell. A modified click, `target="_blank"` or `download`
-  leaves it open.
+  leaves it open. Whether the click was default-prevented is not read: a
+  router's link prevents the default on exactly the click it follows, so
+  reading it would close the drawer for a plain anchor and never for an app's
+  own navigation (D-114).
 - **Controlled and uncontrolled** (RULES §5.5): `menuOpen`, `defaultMenuOpen`,
   `onMenuOpenChange`, which also fires when a link closes it.
 - **`menuContainer`** passes through to `DrawerContent`'s `container`. The

@@ -50,9 +50,15 @@ export function AppShellMenu({ label, open, defaultOpen, onOpenChange, container
    * not unmount the shell, so without this the drawer would stay open over
    * the page the user just asked for. A link that opens elsewhere — a new
    * tab, a download, a modified click — leaves it open.
+   *
+   * `defaultPrevented` is not consulted: a router's link (Next's, TanStack
+   * Router's, React Router's) calls preventDefault() on exactly the click
+   * that follows it, to navigate without a page load, and it runs before
+   * this handler sees the click bubble up. Reading it closed the drawer for
+   * a plain anchor and never for an app's own navigation (D-114).
    */
   const closeOnNavigate = (event: MouseEvent<HTMLDivElement>) => {
-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = (event.target as Element).closest('a[href]');
     if (!link || link.getAttribute('target') === '_blank' || link.hasAttribute('download')) return;
     setOpen(false);
