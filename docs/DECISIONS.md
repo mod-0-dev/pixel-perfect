@@ -8808,3 +8808,43 @@ release.
 Only the index's layout changes, so its two baselines are deleted with
 `npm run dimensions -- --rebaseline index` for CI to author (D-066 §2). The
 chrome is untouched, so no other page moves.
+
+<a id="d-114"></a>
+
+## D-114 — A link a router follows closes AppShell's drawer: `defaultPrevented` is how a router says it navigated, not that nothing happened
+
+**Date:** 2026-12-05 · **Status:** accepted · **Amends:** D-110 §8 (how a
+followed link is recognised), `docs/specs/AppShell.md` §9
+
+Reported from a consuming app (Hexense Control, TanStack Router): on a phone,
+the menu opened, a link in it navigated, and the drawer stayed open over the
+page the link had asked for. D-110 §8 says a followed link closes it, and the
+unit test said so too, with a plain anchor.
+
+### 1. The check that defeated the case it was written for
+
+The drawer's click handler returned early on `event.defaultPrevented`, meant
+to leave alone a link whose own handler had cancelled it. But every
+client-side router's link (Next's `Link`, TanStack Router's, React Router's)
+calls `preventDefault()` on a plain primary click and navigates itself: that
+is what lets it skip the page load. The link's handler runs at the target,
+before the click bubbles to the drawer, so the handler always saw a prevented
+default, and the drawer closed for a plain anchor and never for an app's own
+navigation, the one case the handler's comment names. The flag is no longer
+read. What leaves the drawer open is unchanged: a modified click, a button
+other than the primary, `target="_blank"`, `download`, or a click that is not
+on a link.
+
+### 2. Considered and not done
+
+Closing on a location change instead of a click: the library knows no router,
+and the Navigation API's `navigate` event is not in every engine a consumer
+supports. A link whose handler cancels it and does not navigate now closes
+the drawer too; that is a link that is not a link, and the remedy is a
+button, which the handler ignores.
+
+### 3. Tests and baselines
+
+A test follows a link whose handler prevents the default and navigates, as a
+router's does, and failed before the change; a second holds the three cases
+that stay open. Nothing is drawn differently, so no baseline moves.
