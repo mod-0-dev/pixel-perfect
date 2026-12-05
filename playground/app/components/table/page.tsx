@@ -58,6 +58,49 @@ function Invoices({ size, striped, selected }: { size?: 'sm' | 'md' | 'lg'; stri
   );
 }
 
+/* The same invoices with every cell labelled, for the stacked rows (spec §6). */
+function InvoicesStacked() {
+  return (
+    <Table caption="Invoices for September" collapseBelow="sm">
+      <TableHeader>
+        <TableRow>
+          <TableHead>Invoice</TableHead>
+          <TableHead>Customer</TableHead>
+          <TableHead>Status</TableHead>
+          <TableHead align="end">Amount</TableHead>
+          <TableHead>Due</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {invoices.map((row) => (
+          <TableRow key={row.id}>
+            <TableCell>{row.id}</TableCell>
+            <TableCell label="Customer">{row.customer}</TableCell>
+            <TableCell label="Status">
+              <Badge tone={row.tone} size="sm">
+                {row.status}
+              </Badge>
+            </TableCell>
+            <TableCell label="Amount" align="end">
+              {row.amount}
+            </TableCell>
+            <TableCell label="Due">{row.due}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+      <TableFooter>
+        <TableRow>
+          <TableCell colSpan={3}>Total</TableCell>
+          <TableCell label="Amount" align="end">
+            5,637.50
+          </TableCell>
+          <TableCell />
+        </TableRow>
+      </TableFooter>
+    </Table>
+  );
+}
+
 export default function TablePage() {
   return (
     <>
@@ -77,6 +120,21 @@ export default function TablePage() {
         <Matrix>
           <Invoices />
         </Matrix>
+      </section>
+
+      <section>
+        <h2>Stacked below a width</h2>
+        <p>
+          The same table with <code>collapseBelow=&quot;sm&quot;</code> and every cell but the first
+          labelled. Where the region is under 30rem each row is a block: the invoice as its title, the
+          others as their label and value. Wider, it is the table above. Opt-in: without it a table
+          scrolls (D-081, D-115).
+        </p>
+        <div data-testid="table-stacked">
+          <Matrix>
+            <InvoicesStacked />
+          </Matrix>
+        </div>
       </section>
 
       {/* OUTSIDE THE MATRIX (D-035 §1). */}

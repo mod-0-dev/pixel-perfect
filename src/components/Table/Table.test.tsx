@@ -211,3 +211,90 @@ describe('Table', () => {
     await expectNoA11yViolations(dark.container);
   });
 });
+
+describe('Table stacked below a width (spec §6, D-115)', () => {
+  function Tenants(props: { collapseBelow?: 'sm' | 'md' | 'lg' | 'never' }) {
+    return (
+      <Table aria-label="Tenants" {...props}>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead>Lifecycle</TableHead>
+            <TableHead align="end">Seats</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow>
+            <TableHead scope="row">Acme</TableHead>
+            <TableCell label="Lifecycle">
+              <Badge tone="success">Active</Badge>
+            </TableCell>
+            <TableCell label="Seats" align="end">
+              25
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    );
+  }
+
+  it('writes the threshold for its container query, and nothing by default or for never', () => {
+    const { container, rerender } = renderWithTheme(<Tenants collapseBelow="sm" />);
+    expect(container.querySelector('.pp-table')).toHaveAttribute('data-collapse-below', 'sm');
+    rerender(<Tenants collapseBelow="never" />);
+    expect(container.querySelector('.pp-table')).not.toHaveAttribute('data-collapse-below');
+    rerender(<Tenants />);
+    expect(container.querySelector('.pp-table')).not.toHaveAttribute('data-collapse-below');
+  });
+
+  it('states every part’s table role, so a stacked display cannot drop the table; a row head is a rowheader', () => {
+    const { container, getByRole, getAllByRole } = renderWithTheme(<Tenants collapseBelow="sm" />);
+    expect(container.querySelector('table')).toHaveAttribute('role', 'table');
+    expect(container.querySelector('thead')).toHaveAttribute('role', 'rowgroup');
+    expect(container.querySelector('tbody')).toHaveAttribute('role', 'rowgroup');
+    expect(getAllByRole('row')).toHaveLength(2);
+    expect(getAllByRole('columnheader').map((n) => n.textContent)).toEqual(['Name', 'Lifecycle', 'Seats']);
+    expect(getByRole('rowheader')).toHaveTextContent('Acme');
+    expect(getAllByRole('cell')).toHaveLength(2);
+  });
+
+  it('lets the consumer’s role win over the stated one', () => {
+    const { container } = renderWithTheme(
+      <Table aria-label="Layout" tableProps={{ role: 'presentation' }}>
+        <TableBody>
+          <TableRow>
+            <TableCell role="gridcell">x</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+    expect(container.querySelector('table')).toHaveAttribute('role', 'presentation');
+    expect(container.querySelector('td')).toHaveAttribute('role', 'gridcell');
+  });
+
+  it('gives a labelled cell its label, then its value in one wrapper; an unlabelled cell is unchanged', () => {
+    const { container } = renderWithTheme(<Tenants collapseBelow="sm" />);
+    const [lifecycle, seats] = Array.from(container.querySelectorAll('td'));
+    expect(lifecycle!.children[0]).toHaveClass('pp-table__label');
+    expect(lifecycle!.children[0]).toHaveTextContent('Lifecycle');
+    expect(lifecycle!.children[1]).toHaveClass('pp-table__value');
+    expect(lifecycle!.children[1]!.querySelector('.pp-badge')).not.toBeNull();
+    expect(seats!.querySelector('.pp-table__value')).toHaveTextContent('25');
+
+    const plain = renderWithTheme(
+      <Table aria-label="Plain">
+        <TableBody>
+          <TableRow>
+            <TableCell>INV-0091</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+    expect(plain.container.querySelector('td')!.innerHTML).toBe('INV-0091');
+  });
+
+  it('has no axe violations when stacked-ready', async () => {
+    const { container } = renderWithTheme(<Tenants collapseBelow="md" />);
+    await expectNoA11yViolations(container);
+  });
+});
