@@ -69,17 +69,61 @@ surface for a wide table the eye loses its row in.
 <Table caption="Members" size="sm" striped>…</Table>
 ```
 
+### Stacked on a narrow width
+
+A table that is read one record at a time — a list page an app shows on a
+phone — can stack its rows instead of scrolling. Say below which width of
+**the table's own box** (`collapseBelow`: `sm` 30rem, `md` 45rem, `lg`
+60rem, the thresholds `Split` and `AppShell` use), and give every cell but
+the first a `label`, usually its column's heading:
+
+```tsx
+<Table caption="Invoices" collapseBelow="sm">
+  <TableHeader>
+    <TableRow>
+      <TableHead>Invoice</TableHead>
+      <TableHead>Status</TableHead>
+      <TableHead align="end">Amount</TableHead>
+      <TableHead>
+        <VisuallyHidden>Actions</VisuallyHidden>
+      </TableHead>
+    </TableRow>
+  </TableHeader>
+  <TableBody>
+    {invoices.map((row) => (
+      <TableRow key={row.id}>
+        <TableCell>{row.id}</TableCell>
+        <TableCell label="Status"><Badge tone={row.tone}>{row.status}</Badge></TableCell>
+        <TableCell label="Amount" align="end">{row.amount}</TableCell>
+        <TableCell><Button size="sm">Open</Button></TableCell>
+      </TableRow>
+    ))}
+  </TableBody>
+</Table>
+```
+
+Below the threshold the heading row goes and each row becomes a block:
+the first cell is its title, every other cell its label at the start of a
+line and its value at the end (dropping under the label when the two do
+not fit). Wider, it is a table, and the labels are hidden: the headings
+say them. A screen reader hears one or the other, never both. The first
+cell takes no label, and neither does a cell that names itself, like the
+button above.
+
+Leave it off a table people read down its columns, comparing values; that
+one is better scrolled. It is off by default.
+
 ## Parts
 
 | Part | Renders | Notes |
 | --- | --- | --- |
-| `Table` | `<div role="region" tabindex="0">` around `<table>` | `caption`, `size`, `striped`, `tableProps` |
+| `Table` | `<div role="region" tabindex="0">` around `<table>` | `caption`, `size`, `striped`, `collapseBelow`, `tableProps` |
 | `TableHeader` | `<thead>` | On the sunken surface |
 | `TableBody` | `<tbody>` | |
 | `TableFooter` | `<tfoot>` | Sunken, medium weight: totals |
 | `TableRow` | `<tr>` | `selected` |
 | `TableHead` | `<th scope="col">` | `align`, `sort` |
-| `TableCell` | `<td>` | `align`, `wrap` |
+| `TableCell` | `<td>` | `align`, `wrap`, `label` (shown when stacked) |
 
 Every cell uses tabular figures, so a column of numbers lines up by
 digit; `align="end"` puts them where numbers go. A cell does not wrap
@@ -96,7 +140,9 @@ The native table: a screen reader announces the column header with each
 cell. The region is named by the caption (one id, both ends) and is
 focusable so it can be scrolled from the keyboard. `sort` is written as
 `aria-sort`. A selected row has no `aria-selected` (not allowed on a row
-outside a grid); the checkbox you put in it carries the state.
+outside a grid); the checkbox you put in it carries the state. Every part
+states its table role, so a stacked table is still a table to a browser
+that would otherwise read the changed layout as plain text.
 
 ## Styling
 
@@ -108,7 +154,8 @@ outside a grid); the checkbox you put in it carries the state.
 | `--pp-table-stripe-bg` | `--pp-color-bg-sunken` | Even rows when striped |
 | `--pp-table-selected-bg` | `--pp-tone-bg` | A selected row, in the accent ramp |
 | `--pp-table-padding-block` | per `size` | Every cell |
-| `--pp-table-padding-inline` | per `size` | Every cell |
+| `--pp-table-padding-inline` | per `size` | Every cell, and a stacked row |
+| `--pp-table-stacked-padding-block` | per `size` | A stacked row |
 
 ## Anatomy
 
@@ -119,6 +166,8 @@ outside a grid); the checkbox you put in it carries the state.
         ├── <thead class="pp-table__header">  <tr class="pp-table__row">  <th class="pp-table__head">
         ├── <tbody class="pp-table__body">    <tr class="pp-table__row">  <td class="pp-table__cell">
         └── <tfoot class="pp-table__footer">
+
+A cell with a label:  <td class="pp-table__cell">  <span class="pp-table__label">  <div class="pp-table__value">
 ```
 
 ## Don't
@@ -135,4 +184,10 @@ outside a grid); the checkbox you put in it carries the state.
 
 // ✗ A Scroller around it. It is one.
 <Scroller><Table caption="…">…</Table></Scroller>
+
+// ✗ Stacking by a viewport query in your CSS. collapseBelow asks the table's own box.
+@media (max-width: 600px) { .invoices tr { display: block; } }
+
+// ✗ A label on the first cell. It is the row's title; a label makes it one more line like the rest.
+<TableCell label="Invoice">{row.id}</TableCell>
 ```

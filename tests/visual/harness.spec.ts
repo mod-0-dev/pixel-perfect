@@ -7745,7 +7745,8 @@ test.describe('Table', () => {
 
   test('at 240px the region scrolls inside its own box; at 960px the table is stretched to the region by the grid', async ({ page }) => {
     await page.goto('/components/table');
-    const cells = await page.locator('.matrix__cell .pp-table').evaluateAll((els) =>
+    // The tables that scroll: the stacked example's Matrix (spec §6) has its own test.
+    const cells = await page.locator('.matrix__cell .pp-table:not([data-collapse-below])').evaluateAll((els) =>
       els.map((el) => {
         const table = el.querySelector('table') as HTMLElement;
         const parent = el.parentElement as HTMLElement;
@@ -7879,6 +7880,64 @@ test.describe('Table', () => {
     await region.focus();
     await expect.poll(() => region.evaluate((n) => parseFloat(getComputedStyle(n).outlineWidth))).toBeGreaterThan(0);
     expect(await region.evaluate((n) => getComputedStyle(n).outlineStyle)).toBe('solid');
+  });
+
+  test('collapseBelow="sm": under 30rem each row is a block of labelled values, still a table to assistive technology; wider, the table (spec §6, D-115)', async ({
+    page,
+  }) => {
+    await page.goto('/components/table');
+    const regions = page.locator('[data-testid="table-stacked"] .matrix__cell .pp-table');
+    await expect(regions).toHaveCount(3);
+    const read = await regions.evaluateAll((els) =>
+      els.map((el) => {
+        const style = (sel: string) => {
+          const n = el.querySelector(sel);
+          return n ? getComputedStyle(n) : null;
+        };
+        const firstRow = el.querySelector('tbody tr') as HTMLElement;
+        const customer = firstRow.children[1] as HTMLElement;
+        const label = customer.querySelector('.pp-table__label') as HTMLElement;
+        const value = customer.querySelector('.pp-table__value') as HTMLElement;
+        const emptyFoot = el.querySelector('tfoot td:last-child') as HTMLElement;
+        return {
+          region: el.clientWidth,
+          scrolls: el.scrollWidth > el.clientWidth + 1,
+          header: style('thead')!.display,
+          row: getComputedStyle(firstRow).display,
+          title: getComputedStyle(firstRow.children[0] as HTMLElement).fontWeight,
+          label: getComputedStyle(label).display,
+          labelText: label.textContent,
+          value: getComputedStyle(value).display,
+          oneLine: Math.abs(label.getBoundingClientRect().top - value.getBoundingClientRect().top) < 4,
+          emptyFoot: getComputedStyle(emptyFoot).display,
+        };
+      }),
+    );
+    for (const narrow of [read[0]!, read[1]!]) {
+      expect(narrow.region, 'stacked only under 30rem').toBeLessThan(480);
+      expect(narrow.scrolls, 'a stacked table fits its region').toBe(false);
+      expect(narrow.header).toBe('none');
+      expect(narrow.row).toBe('flex');
+      expect(narrow.title).toBe('600');
+      expect(narrow.label).toBe('block');
+      expect(narrow.labelText).toBe('Customer');
+      expect(narrow.value).toBe('block');
+      expect(narrow.emptyFoot).toBe('none');
+    }
+    expect(read[1]!.oneLine, 'a label and a short value share a line').toBe(true);
+    const wide = read[2]!;
+    expect(wide.header).toBe('table-header-group');
+    expect(wide.row).toBe('table-row');
+    expect(wide.label, 'the column head says it while this is a table').toBe('none');
+    expect(wide.value).toBe('contents');
+
+    /* Stacked, it is still a table: rows and cells to assistive technology,
+       from the roles every part states (D-115 §2). */
+    const narrowest = page.locator('[data-testid="table-stacked"] .matrix__cell').first();
+    await expect(narrowest.getByRole('table')).toHaveCount(1);
+    // Four body rows and the foot's; the header row is gone while stacked, and each cell says its label.
+    await expect(narrowest.getByRole('row')).toHaveCount(4 + 1);
+    await expect(narrowest.getByRole('cell', { name: /Northwind Traders/ })).toBeVisible();
   });
 });
 

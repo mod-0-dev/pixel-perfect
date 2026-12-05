@@ -19,6 +19,16 @@
  * A SELECTED ROW IS THE ACCENT SCOPE (spec §5): the component writes
  * `data-pp-tone="accent"` on the row and this file paints `--pp-tone-bg`,
  * naming no colour (D-007).
+ *
+ * STACKED BELOW A WIDTH, WHEN ASKED (spec §6, D-115). A region with
+ * `data-collapse-below` is a named inline-size container, and below its
+ * threshold the rows are blocks: the header row goes, each cell's label
+ * comes, and a cell is its label and its value on one line, the value
+ * dropping under the label when the two do not fit. The same rules are
+ * written once per threshold because a container condition cannot read a
+ * custom property (D-022 §2), as Split's and AppShell's are. Only a region
+ * that asks becomes a container: containment would collapse a region that
+ * sits in a shrink-to-fit parent, and D-081's tables do not opt into that.
  */
 
 @layer pp.components {
@@ -28,6 +38,7 @@
     --_padding-inline: var(--pp-table-padding-inline, var(--pp-space-4));
     --_body-size: var(--pp-font-size-3);
     --_sunken: var(--pp-table-header-bg, var(--pp-color-bg-sunken));
+    --_stacked-padding-block: var(--pp-table-stacked-padding-block, var(--pp-space-3));
 
     display: grid;
     min-inline-size: 0;
@@ -52,10 +63,16 @@
     --_padding-block: var(--pp-table-padding-block, var(--pp-space-1));
     --_padding-inline: var(--pp-table-padding-inline, var(--pp-space-3));
     --_body-size: var(--pp-font-size-2);
+    --_stacked-padding-block: var(--pp-table-stacked-padding-block, var(--pp-space-2));
   }
 
   .pp-table[data-size="lg"] {
     --_padding-block: var(--pp-table-padding-block, var(--pp-space-3));
+    --_stacked-padding-block: var(--pp-table-stacked-padding-block, var(--pp-space-4));
+  }
+
+  .pp-table[data-collapse-below] {
+    container: pp-table / inline-size;
   }
 
   .pp-table__table {
@@ -145,6 +162,60 @@
   .pp-table__head[data-align="end"],
   .pp-table__cell[data-align="end"] {
     text-align: end;
+  }
+
+  /* A cell's label is for the stacked rows only: while this is a table, the
+     column's head says it, and a label shown too would say it twice. The
+     value's wrapper takes no box of its own until the row is stacked. */
+  .pp-table__label {
+    display: none;
+    color: var(--pp-color-text-muted);
+    font-size: var(--pp-font-size-2);
+    font-weight: var(--pp-font-weight-regular);
+  }
+
+  .pp-table__value {
+    display: contents;
+  }
+
+  /* STACKED (spec §6). Nine rules, written three times below: keep the
+     three blocks identical but for the threshold and the attribute value.
+     The value's wrapper becomes one box, or a value of several parts (a
+     badge and a word) would be spread along the line by the cell's flex. */
+  @container pp-table (max-inline-size: 30rem) {
+    .pp-table[data-collapse-below="sm"] :is(.pp-table__table, .pp-table__body, .pp-table__footer, .pp-table__caption) { display: block; }
+    .pp-table[data-collapse-below="sm"] .pp-table__header { display: none; }
+    .pp-table[data-collapse-below="sm"] .pp-table__row { display: flex; flex-direction: column; gap: var(--pp-space-1); padding-block: var(--_stacked-padding-block); padding-inline: var(--_padding-inline); border-block-end: var(--pp-border-width-1) solid var(--_border); }
+    .pp-table[data-collapse-below="sm"] .pp-table__table > :last-child > .pp-table__row:last-child { border-block-end: 0; }
+    .pp-table[data-collapse-below="sm"] :is(.pp-table__head, .pp-table__cell) { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--pp-space-1) var(--pp-space-3); padding: 0; border-block-end: 0; text-align: start; white-space: normal; }
+    .pp-table[data-collapse-below="sm"] .pp-table__row > :first-child { font-weight: var(--pp-font-weight-semibold); }
+    .pp-table[data-collapse-below="sm"] :is(.pp-table__head, .pp-table__cell):empty { display: none; }
+    .pp-table[data-collapse-below="sm"] .pp-table__label { display: block; }
+    .pp-table[data-collapse-below="sm"] .pp-table__value { display: block; }
+  }
+
+  @container pp-table (max-inline-size: 45rem) {
+    .pp-table[data-collapse-below="md"] :is(.pp-table__table, .pp-table__body, .pp-table__footer, .pp-table__caption) { display: block; }
+    .pp-table[data-collapse-below="md"] .pp-table__header { display: none; }
+    .pp-table[data-collapse-below="md"] .pp-table__row { display: flex; flex-direction: column; gap: var(--pp-space-1); padding-block: var(--_stacked-padding-block); padding-inline: var(--_padding-inline); border-block-end: var(--pp-border-width-1) solid var(--_border); }
+    .pp-table[data-collapse-below="md"] .pp-table__table > :last-child > .pp-table__row:last-child { border-block-end: 0; }
+    .pp-table[data-collapse-below="md"] :is(.pp-table__head, .pp-table__cell) { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--pp-space-1) var(--pp-space-3); padding: 0; border-block-end: 0; text-align: start; white-space: normal; }
+    .pp-table[data-collapse-below="md"] .pp-table__row > :first-child { font-weight: var(--pp-font-weight-semibold); }
+    .pp-table[data-collapse-below="md"] :is(.pp-table__head, .pp-table__cell):empty { display: none; }
+    .pp-table[data-collapse-below="md"] .pp-table__label { display: block; }
+    .pp-table[data-collapse-below="md"] .pp-table__value { display: block; }
+  }
+
+  @container pp-table (max-inline-size: 60rem) {
+    .pp-table[data-collapse-below="lg"] :is(.pp-table__table, .pp-table__body, .pp-table__footer, .pp-table__caption) { display: block; }
+    .pp-table[data-collapse-below="lg"] .pp-table__header { display: none; }
+    .pp-table[data-collapse-below="lg"] .pp-table__row { display: flex; flex-direction: column; gap: var(--pp-space-1); padding-block: var(--_stacked-padding-block); padding-inline: var(--_padding-inline); border-block-end: var(--pp-border-width-1) solid var(--_border); }
+    .pp-table[data-collapse-below="lg"] .pp-table__table > :last-child > .pp-table__row:last-child { border-block-end: 0; }
+    .pp-table[data-collapse-below="lg"] :is(.pp-table__head, .pp-table__cell) { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--pp-space-1) var(--pp-space-3); padding: 0; border-block-end: 0; text-align: start; white-space: normal; }
+    .pp-table[data-collapse-below="lg"] .pp-table__row > :first-child { font-weight: var(--pp-font-weight-semibold); }
+    .pp-table[data-collapse-below="lg"] :is(.pp-table__head, .pp-table__cell):empty { display: none; }
+    .pp-table[data-collapse-below="lg"] .pp-table__label { display: block; }
+    .pp-table[data-collapse-below="lg"] .pp-table__value { display: block; }
   }
 
   /* FORCED COLOURS (D-110 §2). The user's palette replaces every author

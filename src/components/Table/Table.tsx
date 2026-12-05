@@ -2,6 +2,7 @@ import { forwardRef, useId, type ComponentPropsWithoutRef, type ReactNode } from
 
 import { cx } from '../../internal/cx';
 import type { Size } from '../../types';
+import type { SplitCollapse } from '../Split/Split';
 
 /**
  * A semantic table in a named region that scrolls (spec §1). The native
@@ -16,6 +17,18 @@ import type { Size } from '../../types';
  * which is why `caption` is a prop of the root and not a part: there is
  * no context on the server to hand an id across.
  *
+ * STACKED BELOW A WIDTH, ON REQUEST (spec §6, D-115): with `collapseBelow`,
+ * a region narrower than the threshold draws each row as a block — the
+ * first cell its title, every other cell its `label` beside its value —
+ * by its own container query, never the viewport. Off by default: D-081's
+ * region that scrolls stays what a table is unless the consumer asks.
+ *
+ * EVERY PART STATES ITS TABLE ROLE: stacking changes the parts' `display`,
+ * and an engine that derives a cell's role from its layout drops the table
+ * with it. A part cannot know its root's mode (there is no context on the
+ * server), so the roles are stated always; on a native table they restate
+ * what is already there.
+ *
  * Sizing contract: fill — the region takes its parent's width; the table
  * inside is stretched by the region's grid, never by a width (spec §3).
  * RSC: server. Spec: docs/specs/Table.md
@@ -29,6 +42,12 @@ type TableBase = Omit<ComponentPropsWithoutRef<'div'>, 'role' | 'aria-label' | '
   size?: Size;
   /** Every even body row on the sunken surface. */
   striped?: boolean;
+  /**
+   * Below this width of the region itself, each row is drawn as a block: the
+   * first cell as its title, the others as their `label` beside their value.
+   * The thresholds are `Split`'s. Default `never`: the region scrolls (spec §6).
+   */
+  collapseBelow?: SplitCollapse;
   /** Attributes for the `<table>` element itself, for the rare one that belongs there. */
   tableProps?: Omit<ComponentPropsWithoutRef<'table'>, 'children'>;
 };
@@ -42,7 +61,7 @@ export type TableProps = TableBase &
   );
 
 export const Table = forwardRef<HTMLDivElement, TableProps>(function Table(
-  { size = 'md', striped = false, tableProps, className, children, ...rest },
+  { size = 'md', striped = false, collapseBelow = 'never', tableProps, className, children, ...rest },
   ref,
 ) {
   const {
@@ -54,7 +73,7 @@ export const Table = forwardRef<HTMLDivElement, TableProps>(function Table(
     caption?: ReactNode;
     'aria-label'?: string;
     'aria-labelledby'?: string;
-  } & Omit<TableBase, 'size' | 'striped' | 'tableProps' | 'className' | 'children'>;
+  } & Omit<TableBase, 'size' | 'striped' | 'collapseBelow' | 'tableProps' | 'className' | 'children'>;
 
   const captionId = useId();
   const hasCaption = caption !== undefined && caption !== null && caption !== false;
@@ -67,12 +86,13 @@ export const Table = forwardRef<HTMLDivElement, TableProps>(function Table(
       className={cx('pp-table', className)}
       data-size={size}
       data-striped={striped ? '' : undefined}
+      data-collapse-below={collapseBelow === 'never' ? undefined : collapseBelow}
       {...(hasCaption ? { 'aria-labelledby': captionId } : {})}
       {...(ariaLabel !== undefined ? { 'aria-label': ariaLabel } : {})}
       {...(ariaLabelledby !== undefined ? { 'aria-labelledby': ariaLabelledby } : {})}
       {...props}
     >
-      <table {...tableProps} className={cx('pp-table__table', tableProps?.className)}>
+      <table role="table" {...tableProps} className={cx('pp-table__table', tableProps?.className)}>
         {hasCaption ? (
           <caption id={captionId} className="pp-table__caption">
             {caption}
@@ -93,7 +113,7 @@ export const TableHeader = forwardRef<HTMLTableSectionElement, TableHeaderProps>
   { className, ...props },
   ref,
 ) {
-  return <thead ref={ref} className={cx('pp-table__header', className)} {...props} />;
+  return <thead ref={ref} role="rowgroup" className={cx('pp-table__header', className)} {...props} />;
 });
 
 export interface TableBodyProps extends ComponentPropsWithoutRef<'tbody'> {}
@@ -102,7 +122,7 @@ export const TableBody = forwardRef<HTMLTableSectionElement, TableBodyProps>(fun
   { className, ...props },
   ref,
 ) {
-  return <tbody ref={ref} className={cx('pp-table__body', className)} {...props} />;
+  return <tbody ref={ref} role="rowgroup" className={cx('pp-table__body', className)} {...props} />;
 });
 
 export interface TableFooterProps extends ComponentPropsWithoutRef<'tfoot'> {}
@@ -111,7 +131,7 @@ export const TableFooter = forwardRef<HTMLTableSectionElement, TableFooterProps>
   { className, ...props },
   ref,
 ) {
-  return <tfoot ref={ref} className={cx('pp-table__footer', className)} {...props} />;
+  return <tfoot ref={ref} role="rowgroup" className={cx('pp-table__footer', className)} {...props} />;
 });
 
 // ---------------------------------------------------------------------------
@@ -134,6 +154,7 @@ export const TableRow = forwardRef<HTMLTableRowElement, TableRowProps>(function 
   return (
     <tr
       ref={ref}
+      role="row"
       className={cx('pp-table__row', className)}
       data-state={selected ? 'selected' : undefined}
       data-pp-tone={selected ? 'accent' : undefined}
@@ -157,6 +178,7 @@ export const TableHead = forwardRef<HTMLTableCellElement, TableHeadProps>(functi
     <th
       ref={ref}
       scope={scope}
+      role={scope === 'row' || scope === 'rowgroup' ? 'rowheader' : 'columnheader'}
       className={cx('pp-table__head', className)}
       data-align={align}
       {...(sort !== undefined ? { 'aria-sort': sort } : {})}
@@ -169,13 +191,38 @@ export interface TableCellProps extends Omit<ComponentPropsWithoutRef<'td'>, 'al
   align?: TableAlign;
   /** The cell holds prose and may wrap. By default a cell does not: an id or a date broken across lines is worse than a region that scrolls. */
   wrap?: boolean;
+  /**
+   * The column's name, shown beside the value when the table is stacked
+   * (`collapseBelow`) and hidden while it is a table, where the column's
+   * head says it. Usually the head's own text. Leave it off the first cell,
+   * which is the row's title, and off a cell that names itself, such as a
+   * button (spec §6).
+   */
+  label?: ReactNode;
 }
 
 export const TableCell = forwardRef<HTMLTableCellElement, TableCellProps>(function TableCell(
-  { align, wrap = false, className, ...props },
+  { align, wrap = false, label, className, children, ...props },
   ref,
 ) {
+  const hasLabel = label !== undefined && label !== null && label !== false;
   return (
-    <td ref={ref} className={cx('pp-table__cell', className)} data-align={align} data-wrap={wrap ? '' : undefined} {...props} />
+    <td
+      ref={ref}
+      role="cell"
+      className={cx('pp-table__cell', className)}
+      data-align={align}
+      data-wrap={wrap ? '' : undefined}
+      {...props}
+    >
+      {hasLabel ? (
+        <>
+          <span className="pp-table__label">{label}</span>
+          <div className="pp-table__value">{children}</div>
+        </>
+      ) : (
+        children
+      )}
+    </td>
   );
 });

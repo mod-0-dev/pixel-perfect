@@ -8848,3 +8848,143 @@ button, which the handler ignores.
 A test follows a link whose handler prevents the default and navigates, as a
 router's does, and failed before the change; a second holds the three cases
 that stay open. Nothing is drawn differently, so no baseline moves.
+
+<a id="d-115"></a>
+
+## D-115 — `Table` stacks below a width when asked: `collapseBelow` and a cell's `label`, every part's role stated, and D-081 §1's region that scrolls kept as the default
+
+**Date:** 2026-12-05 · **Status:** accepted · **Amends:** D-081 §1 (stacking
+rows, rejected there, is available on request), `docs/specs/Table.md` (§6,
+anatomy, props, accessibility, container behaviour, testing) · **Extends:**
+D-022 §2 (the thresholds and why they are three blocks), D-110 §8
+(`collapseBelow`'s vocabulary, now on a third component)
+
+Reported from a consuming app (Hexense Control) walked at 390px. Every list
+page there is a table, and every one showed its first two columns and
+scrolled the rest out of the window: the status, the date, the one button
+the row exists for. D-081 §1 rejected stacking because it "destroys what a
+table is for", and for a table that is read down its columns it does. On a
+phone nobody compares five columns through a window two of them wide; the
+reader opens one record at a time, and a region that scrolls sideways hides
+most of each one. Asked whether to stack by default, by request, or not at
+all, the owner chose by request.
+
+### 1. Opt-in, and the default is unchanged
+
+`collapseBelow` on the root: `'sm' | 'md' | 'lg' | 'never'`, default `never`.
+A table that does not ask is D-081's region that scrolls: no rule of the
+stacked mode matches it, and what it renders differs only by the roles of
+§4, which change nothing a reader sees or hears. Two reasons beyond
+D-081's own. A table in a 240px sidebar that someone reads down its columns
+is still better scrolled than stacked, and only the consumer knows which
+table that is. And stacking needs the region to be a size container, and
+`container-type: inline-size` takes the region's content out of its
+intrinsic inline size: in a shrink-to-fit parent (a flex row's
+content-sized item, an inline grid column) a contained region collapses to
+its frame. Only a region that asks becomes a container
+(`.pp-table[data-collapse-below]`), so that risk is the asker's.
+
+### 2. The thresholds are Split's and AppShell's, read on the region's own width
+
+The type is `SplitCollapse`, imported, not copied: `sm` / `md` / `lg` are
+`30rem` / `45rem` / `60rem`, the same three names `Split` and `AppShell`
+collapse at. The condition is a named container query (`pp-table`) on the
+region, never the viewport (RULES §1), so a table in a narrow card on a
+wide screen stacks and a table across a phone held sideways may not. The
+rules are written three times, once per threshold, because a container
+condition cannot read a custom property (D-022 §2), and they target the
+region's descendants and never the region, because an element cannot query
+its own container (the same section).
+
+### 3. A cell's `label` is an element, not generated content
+
+Stacked, a value needs its column's name beside it, and the head that
+carried it is gone (§5). The name is the consumer's `label` on each
+`TableCell`, rendered as a real `<span class="pp-table__label">` before the
+value's wrapper. It is not `data-label` read by `::before { content:
+attr(…) }`: generated content is announced by some screen readers and not
+others, is not selectable, and cannot hold anything but a string. It is not
+copied from the head by the library: a part has no context on the server
+to read its column's head from, the same reason `caption` is a prop (D-081
+§2). In each mode exactly one name is in the accessibility tree: a table
+hides every label (`display: none`) and its heads speak; a stacked table
+hides its header row (`display: none`) and the labels speak. The first cell
+takes no label, being the row's title, and neither does a cell that names
+itself, such as a button.
+
+### 4. Every part states its role, in both modes
+
+Stacking sets `display: block` and `flex` on the table's parts, and an
+engine that derives a part's role from its layout drops the table with it:
+the rows become generic groups and the cells loose text (Adrian Roselli,
+"Tables, CSS Display Properties, and ARIA"). The documented remedy is the
+roles, stated: `table`, `rowgroup`, `row`, `columnheader` (or `rowheader`
+for a head scoped to its row) and `cell`. A part cannot know whether its
+root stacks — no context on the server, again — so it states its role
+always; on a table that is laid out as one, the roles restate what the
+elements already say, and axe passes them in both themes. The consumer's
+own `role` on a part still wins: it is spread after ours.
+
+### 5. What a stacked row is
+
+The header row goes (`display: none`). The table, its bodies and its
+caption are blocks. A row is a column with a gap of `--pp-space-1`, padded
+by `--pp-table-stacked-padding-block` (`--pp-space-2` / `3` / `4` by
+`size`) and the region's inline padding, with D-081's hairline at its
+block-end and none on the last row. A cell is its label and its value on
+one line, the label at the start and the value at the end; when the two do
+not fit, the value drops under the label rather than squeezing it
+(`flex-wrap`). The first cell of a row is its title, in semibold. An empty
+cell — a footer's spacer, a blank — takes no line. The value's wrapper is
+one box, or a value of several parts (a badge and a word) would be spread
+along the line by the cell's flex. And a stacked cell wraps: D-081 §6's
+`nowrap` keeps a column of ids on one line in a region that scrolls, and a
+stacked region does not scroll, so a value that cannot fit must wrap or be
+cut off. Striped and selected rows paint as they do in a table.
+
+### 6. Considered and not done
+
+- **Stacking by default.** §1.
+- **A second component for narrow widths** (a description list per row).
+  The consumer would render the data twice and hide one copy by a width,
+  which is twice the DOM, and a query the consumer writes in their own CSS.
+- **Hiding columns by priority below a width.** It keeps the table's shape
+  by dropping what the phone reader came for; the status column is usually
+  the first to go and the last they can do without.
+- **Making the row a link or a disclosure when stacked.** Behaviour, and a
+  Server Component has none to give; a `Link` in the first cell does it.
+
+### 7. Verified, and the breaks
+
+Unit: five tests — `data-collapse-below` written only when asked; every
+part's role, a head's by its scope; a consumer's `role` winning; a labelled
+cell's label and value, an unlabelled cell's bare children; axe in both
+themes on a stacked table. Browser: one test on a `collapseBelow="sm"`
+matrix — at 240px and 480px the header row is gone, rows are columns, the
+title is semibold, labels and values are shown, an empty footer cell is
+gone and nothing scrolls, and at 480px a label and its value share a line;
+at 960px it is a table, its labels hidden and its values without a box; and
+the 240px cell's accessibility tree is still one table of five rows with a
+cell named for its customer.
+
+The first browser run caught one thing the unit tests could not: the
+value's wrapper stayed `display: contents` when stacked, so a badge and a
+word were spread to the two ends of their line. It is a block now (§5).
+
+Break checks (D-035 §3), each built and served fresh: the region's
+`container` dropped (failed on "a stacked table fits its region": nothing
+stacked and the 240px region scrolled); the stacked label rule dropped
+(failed on the label's `display`); every part's explicit role dropped —
+**the browser test still passed**, because Chromium, the only engine the
+suite runs, keeps a table's semantics when its parts' `display` changes.
+The unit test on the roles failed, and it is the guard; the browser's
+accessibility-tree assertion guards against stacking hiding content from
+assistive technology, not against the roles going missing. Whether the
+roles matter in the engines that do drop the table is the cited survey's
+evidence, not this suite's.
+
+### 8. Baselines
+
+The Table page gains a section, so its baselines are deleted with
+`npm run dimensions -- --rebaseline table` for CI to author (D-066 §2). No
+other page changes.
